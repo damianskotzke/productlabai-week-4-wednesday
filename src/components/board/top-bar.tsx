@@ -166,7 +166,7 @@ function TopBar() {
                 <Icon icon={Moon02Icon} /> Dark theme
               </DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem checked={night} onCheckedChange={changeNightMode}>
-                <Icon icon={MoonStarIcon} /> Night mode
+                <Icon icon={MoonStarIcon} /> Night Glow Mode
               </DropdownMenuCheckboxItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem render={<a href="/nodes" />}>
