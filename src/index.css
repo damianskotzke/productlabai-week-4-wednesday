@@ -4,6 +4,7 @@
 @import "@fontsource-variable/inter";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant night (&:is(.night *));
 
 @theme inline {
   /* Whiteboard tokens. Values are in :root below. */
@@ -290,6 +291,72 @@
   --reaction-yellow-border: #eaa845;
   --reaction-red: #4a2222;
   --reaction-red-border: #d65c5c;
+}
+
+/*
+ * Night mode: a deep blue board where things glow in the dark.
+ * The html element has both "dark" and "night", so these values win over the dark theme.
+ * The notes get a dark face with a neon border and neon text. The node shell
+ * uses the text colour for the glow, so each colour glows in its own light.
+ */
+.night {
+  --background: #060918;
+  --foreground: #e6f6ff;
+  --card: #0d1330;
+  --card-foreground: #e6f6ff;
+  --popover: #0d1330;
+  --popover-foreground: #e6f6ff;
+  --muted: #141b3d;
+  --muted-foreground: #8ea4cc;
+  --accent: #18214a;
+  --accent-foreground: #e6f6ff;
+  --border: rgb(125 249 255 / 0.18);
+  --input: rgb(125 249 255 / 0.22);
+  --ring: #7df9ff;
+  --selection: #7df9ff;
+  --edge: #5ee7ff;
+  --edge-dashed: #c08cff;
+  --grid-dot: rgb(125 249 255 / 0.3);
+  --grid-line: rgb(125 249 255 / 0.14);
+  --note-yellow: #1c1b06;
+  --note-yellow-foreground: #f7ff6b;
+  --note-yellow-border: #e4ee3a;
+  --note-yellow-hover: #e4ee3a;
+  --note-yellow-edit: #fbffb0;
+  --note-blue: #04192a;
+  --note-blue-foreground: #6bf3ff;
+  --note-blue-border: #2fd8ff;
+  --note-blue-hover: #2fd8ff;
+  --note-blue-edit: #c2fbff;
+  --note-purple: #170a2c;
+  --note-purple-foreground: #d890ff;
+  --note-purple-border: #b45cff;
+  --note-purple-hover: #b45cff;
+  --note-purple-edit: #efd2ff;
+  --note-red: #2a0612;
+  --note-red-foreground: #ff6f91;
+  --note-red-border: #ff3d6b;
+  --note-red-hover: #ff3d6b;
+  --note-red-edit: #ffc6d4;
+  --note-green: #061f10;
+  --note-green-foreground: #6bff9e;
+  --note-green-border: #2fff7a;
+  --note-green-hover: #2fff7a;
+  --note-green-edit: #c4ffd8;
+  --note-orange: #261204;
+  --note-orange-foreground: #ffb35c;
+  --note-orange-border: #ff8f2f;
+  --note-orange-hover: #ff8f2f;
+  --note-orange-edit: #ffdcb5;
+  --note-dollar: #33082c;
+  --note-dollar-foreground: #ff7be6;
+  --tint-blue: #04192a;
+  --tint-blue-foreground: #6bf3ff;
+  --tint-green: #061f10;
+  --tint-green-foreground: #6bff9e;
+  /* The comet cursor. The canvas in night-comet.tsx reads these values. */
+  --comet: #fffdf0;
+  --comet-tail: #fff1a8;
 }
 
 @layer base {

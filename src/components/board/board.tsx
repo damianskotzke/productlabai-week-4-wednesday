@@ -11,6 +11,7 @@ import { useBoardSync } from "@/lib/use-board-sync"
 import { cn } from "@/lib/utils"
 import { getNodeDefinition } from "@/nodes/registry"
 import { ContextBar } from "./context-bar"
+import { NightComet } from "./night-comet"
 import { StampPalette } from "./stamp-palette"
 import {
   COOL_STICKER_DRAG_TYPE,
@@ -98,6 +99,8 @@ function Board() {
         "group/board relative size-full touch-none overflow-hidden bg-background",
         "data-panning:cursor-grabbing! data-space:cursor-grab",
         creating && "cursor-crosshair",
+        // Night mode: the comet replaces the cursor on the board.
+        "night:cursor-none!",
       )}
       style={creating ? undefined : { cursor: `url("${cursorUrl}") 16 16, default` }}
     >
@@ -107,6 +110,7 @@ function Board() {
       <TopBar />
       <StampPalette />
       <ContextBar />
+      <NightComet />
     </div>
   )
 }

@@ -7,6 +7,7 @@ import {
   FullScreenIcon,
   GridIcon,
   Moon02Icon,
+  MoonStarIcon,
   PencilEdit02Icon,
   UserMultipleIcon,
 } from "@hugeicons/core-free-icons"
@@ -73,6 +74,25 @@ function saveDarkTheme(dark: boolean) {
   }
 }
 
+/** Night mode: a dark board where the nodes glow. It is saved in this browser only, like the theme. */
+const NIGHT_KEY = "whiteboard-night-mode"
+
+function readNightMode() {
+  try {
+    return localStorage.getItem(NIGHT_KEY) === "on"
+  } catch {
+    return false
+  }
+}
+
+function saveNightMode(night: boolean) {
+  try {
+    localStorage.setItem(NIGHT_KEY, night ? "on" : "off")
+  } catch {
+    // Storage is blocked. Night mode then works until the next reload.
+  }
+}
+
 /**
  * The bar at the top left: board title, tools, the number of people online, and the avatar.
  * The tools come from the node registry. A new node shows in the "More nodes" menu.
@@ -89,15 +109,23 @@ function TopBar() {
   const [dialog, setDialog] = useState<"rename" | "name" | null>(null)
   const presence = usePresence()
   const [dark, setDark] = useState(readDarkTheme)
+  const [night, setNight] = useState(readNightMode)
 
-  // A layout effect sets the class before the first paint, so the board does not flash.
+  // A layout effect sets the classes before the first paint, so the board does not flash.
+  // Night mode is built on the dark theme, so it also sets the dark class.
   useLayoutEffect(() => {
-    document.documentElement.classList.toggle("dark", dark)
-  }, [dark])
+    document.documentElement.classList.toggle("dark", dark || night)
+    document.documentElement.classList.toggle("night", night)
+  }, [dark, night])
 
   const changeTheme = (next: boolean) => {
     setDark(next)
     saveDarkTheme(next)
+  }
+
+  const changeNightMode = (next: boolean) => {
+    setNight(next)
+    saveNightMode(next)
   }
 
   return (
@@ -136,6 +164,9 @@ function TopBar() {
               </DropdownMenuSub>
               <DropdownMenuCheckboxItem checked={dark} onCheckedChange={changeTheme}>
                 <Icon icon={Moon02Icon} /> Dark theme
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem checked={night} onCheckedChange={changeNightMode}>
+                <Icon icon={MoonStarIcon} /> Night Glow Mode
               </DropdownMenuCheckboxItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem render={<a href="/nodes" />}>

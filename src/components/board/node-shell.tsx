@@ -46,6 +46,10 @@ const NodeShell = memo(function NodeShell({ id, rank }: { id: string; rank: numb
       data-connectable={connectable || undefined}
       className={cn(
         "group/node pointer-events-auto absolute touch-none select-none",
+        // Night mode: the node glows in its own text colour. A selected node glows more.
+        // Two shadows: a bright inner halo and a wide soft outer glow.
+        "night:[&>:first-child]:[filter:drop-shadow(0_0_8px_currentColor)_drop-shadow(0_0_28px_currentColor)]",
+        "night:data-selected:[&>:first-child]:[filter:drop-shadow(0_0_12px_currentColor)_drop-shadow(0_0_48px_currentColor)]",
         isDropTarget && "rounded-2xl outline-2 outline-offset-[6px] outline-selection outline-dashed",
       )}
       style={{ left: node.x, top: node.y, width: node.width, height: node.height, zIndex: rank }}
