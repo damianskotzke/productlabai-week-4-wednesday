@@ -4,7 +4,7 @@ import { repository } from "@/lib/board-repository"
 import { getGithubUser } from "@/lib/identity"
 import { getNodeDefinition } from "@/nodes/registry"
 import { boundsOf, fitView, zoomAt } from "./geometry"
-import type { BoardEdge, BoardNode, BoardSnapshot, Point, Selection, View } from "./types"
+import type { BoardEdge, BoardNode, BoardSnapshot, Point, Rect, Selection, View } from "./types"
 
 /**
  * The one store for the board: camera, nodes, connectors, selection, tool.
@@ -21,6 +21,33 @@ export type BoardStatus = "loading" | "live" | "mock" | "error"
 /** A connector that the user is drawing now. */
 export type Draft = { sourceId: string; to: Point; targetId: string | null }
 
+/** The ids of the selected nodes: none, one, or many. */
+export function selectedNodeIds(selection: Selection): string[] {
+  if (selection?.kind === "node") return [selection.id]
+  if (selection?.kind === "nodes") return selection.ids
+  return []
+}
+
+export function isNodeSelected(selection: Selection, id: string): boolean {
+  if (selection?.kind === "node") return selection.id === id
+  if (selection?.kind === "nodes") return selection.ids.includes(id)
+  return false
+}
+
+/** The selection for a list of node ids: nothing, one node, or a group. */
+function selectionOf(ids: string[]): Selection {
+  const unique = [...new Set(ids)]
+  if (unique.length === 0) return null
+  if (unique.length === 1) return { kind: "node", id: unique[0] }
+  return { kind: "nodes", ids: unique }
+}
+
+/** The selection after a node or a connector with this id is gone. */
+function deselect(selection: Selection, id: string): Selection {
+  if (selection?.kind === "nodes") return selectionOf(selection.ids.filter((other) => other !== id))
+  return selection?.id === id ? null : selection
+}
+
 type BoardState = {
   status: BoardStatus
   title: string
@@ -33,6 +60,8 @@ type BoardState = {
   tool: string
   editingId: string | null
   draft: Draft | null
+  /** The selection rectangle that the user draws now, in world units. */
+  marquee: Rect | null
 
   hydrate: (snapshot: BoardSnapshot, status: BoardStatus) => void
   setStatus: (status: BoardStatus) => void
@@ -43,6 +72,9 @@ type BoardState = {
   zoomToFit: () => void
   setTool: (tool: string) => void
   select: (selection: Selection) => void
+  /** Select these nodes. One id gives a normal selection. No id clears the selection. */
+  selectNodes: (ids: string[]) => void
+  setMarquee: (marquee: Rect | null) => void
   setEditing: (id: string | null) => void
   setDraft: (draft: Draft | null) => void
   setTitle: (title: string) => void
@@ -98,6 +130,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   tool: SELECT_TOOL,
   editingId: null,
   draft: null,
+  marquee: null,
 
   hydrate: (snapshot, status) =>
     set({
@@ -117,6 +150,8 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   },
   setTool: (tool) => set({ tool, editingId: null }),
   select: (selection) => set({ selection }),
+  selectNodes: (ids) => set(({ nodes }) => ({ selection: selectionOf(ids.filter((id) => nodes[id])) })),
+  setMarquee: (marquee) => set({ marquee }),
   setEditing: (editingId) => set({ editingId }),
   setDraft: (draft) => set({ draft }),
   setTitle: (title) => {
@@ -225,7 +260,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       edges: Object.fromEntries(
         Object.entries(edges).filter(([, edge]) => edge.source !== id && edge.target !== id),
       ),
-      selection: selection?.id === id ? null : selection,
+      selection: deselect(selection, id),
       editingId: editingId === id ? null : editingId,
     }))
     save(repository.deleteNode(id))
@@ -255,14 +290,14 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   removeEdge: (id) => {
     set(({ edges, selection }) => ({
       edges: without(edges, id),
-      selection: selection?.id === id ? null : selection,
+      selection: deselect(selection, id),
     }))
     save(repository.deleteEdge(id))
   },
 
   removeSelection: () => {
     const { selection, removeNode, removeEdge } = get()
-    if (selection?.kind === "node") removeNode(selection.id)
+    for (const id of selectedNodeIds(selection)) removeNode(id)
     if (selection?.kind === "edge") removeEdge(selection.id)
   },
 
@@ -275,7 +310,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       nodes[id]
         ? {
             nodes: without(nodes, id),
-            selection: selection?.id === id ? null : selection,
+            selection: deselect(selection, id),
             editingId: editingId === id ? null : editingId,
           }
         : {},
@@ -283,7 +318,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   applyRemoteEdge: (edge) => set(({ edges }) => ({ edges: { ...edges, [edge.id]: edge } })),
   applyRemoteEdgeDeleted: (id) =>
     set(({ edges, selection }) =>
-      edges[id] ? { edges: without(edges, id), selection: selection?.id === id ? null : selection } : {},
+      edges[id] ? { edges: without(edges, id), selection: deselect(selection, id) } : {},
     ),
   applyRemoteTitle: (title) => set({ title }),
 }))

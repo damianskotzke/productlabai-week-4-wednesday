@@ -64,7 +64,11 @@ export type BoardEdge = {
   dashed: boolean
 }
 
-export type Selection = { kind: "node"; id: string } | { kind: "edge"; id: string } | null
+/**
+ * What the person selected: one node, one connector, or a group of two or more nodes.
+ */
+export type Selection =
+  { kind: "node"; id: string } | { kind: "edge"; id: string } | { kind: "nodes"; ids: string[] } | null
 
 export type BoardSnapshot = {
   title: string

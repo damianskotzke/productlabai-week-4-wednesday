@@ -1,13 +1,20 @@
 import { useEffect, type RefObject } from "react"
 import { nodeDefinitions } from "@/nodes/registry"
 import { hitTestEdge } from "./edges"
-import { toWorld } from "./geometry"
-import { SELECT_TOOL, useBoardStore } from "./store"
+import { rectFromPoints, rectsIntersect, toWorld } from "./geometry"
+import { SELECT_TOOL, selectedNodeIds, useBoardStore } from "./store"
 import type { Point } from "./types"
 
 /**
  * All pointer, wheel and keyboard gestures of the board:
  * pan, zoom, select, drag, resize, connect, create, delete.
+ *
+ * Select many nodes: a drag on the background draws a rectangle. Shift keeps
+ * the nodes that are selected now. Shift + click adds or removes one node.
+ * A drag on one node of the group moves all of them.
+ *
+ * Move the board: scroll (trackpad or wheel), Space + drag, or a drag with
+ * the middle mouse button. On a touch screen, a drag with one finger.
  *
  * The hook listens on the board element and finds the target with
  * `data-*` attributes (`data-node-id`, `data-handle`, `data-resize`).
@@ -18,7 +25,8 @@ const MIN_SIZE = { width: 80, height: 48 }
 
 type Gesture =
   | { type: "pan"; last: Point }
-  | { type: "move"; id: string; start: Point; origin: Point; moved: boolean }
+  | { type: "move"; id: string; start: Point; origins: Record<string, Point>; moved: boolean }
+  | { type: "marquee"; start: Point; base: string[] }
   | { type: "resize"; id: string; start: Point; origin: { width: number; height: number } }
   | { type: "connect"; sourceId: string }
 
@@ -103,18 +111,28 @@ export function useBoardGestures(ref: RefObject<HTMLElement | null>) {
           blurActiveElement()
           state.setEditing(null)
         }
-        state.select({ kind: "node", id })
-        state.bringToFront(id)
+        const selectedIds = selectedNodeIds(state.selection)
+        // Shift + click adds the node to the selection, or removes it.
+        if (event.shiftKey) {
+          state.selectNodes(
+            selectedIds.includes(id) ? selectedIds.filter((other) => other !== id) : [...selectedIds, id],
+          )
+          return
+        }
+        // A press on a node of a group keeps the group, so a drag moves all of it.
+        const inGroup = selectedIds.length > 1 && selectedIds.includes(id)
+        if (!inGroup) {
+          state.select({ kind: "node", id })
+          state.bringToFront(id)
+        }
         // Buttons and inputs in a node get the click, not a drag.
         if (target.closest("[data-no-drag], button, input, textarea, select, a")) return
-        const node = state.nodes[id]
-        gesture = {
-          type: "move",
-          id,
-          start: { x: event.clientX, y: event.clientY },
-          origin: { x: node.x, y: node.y },
-          moved: false,
+        const origins: Record<string, Point> = {}
+        for (const moveId of inGroup ? selectedIds : [id]) {
+          const node = state.nodes[moveId]
+          if (node) origins[moveId] = { x: node.x, y: node.y }
         }
+        gesture = { type: "move", id, start: { x: event.clientX, y: event.clientY }, origins, moved: false }
         return
       }
 
@@ -127,8 +145,17 @@ export function useBoardGestures(ref: RefObject<HTMLElement | null>) {
         state.select({ kind: "edge", id: edgeId })
         return
       }
-      state.select(null)
-      startPan(event)
+      // A finger on a touch screen moves the board.
+      if (event.pointerType === "touch") {
+        state.select(null)
+        startPan(event)
+        return
+      }
+      // A drag on the background draws a selection rectangle.
+      // With Shift, the nodes that are selected now stay selected.
+      const base = event.shiftKey ? selectedNodeIds(state.selection) : []
+      state.selectNodes(base)
+      gesture = { type: "marquee", start: worldPoint(event), base }
     }
 
     // Stop the browser from moving the focus or selecting text on a board click.
@@ -156,10 +183,22 @@ export function useBoardGestures(ref: RefObject<HTMLElement | null>) {
         const dy = event.clientY - gesture.start.y
         if (!gesture.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return
         gesture.moved = true
-        state.patchNode(gesture.id, {
-          x: Math.round(gesture.origin.x + dx / scale),
-          y: Math.round(gesture.origin.y + dy / scale),
-        })
+        for (const [id, origin] of Object.entries(gesture.origins)) {
+          state.patchNode(id, {
+            x: Math.round(origin.x + dx / scale),
+            y: Math.round(origin.y + dy / scale),
+          })
+        }
+        return
+      }
+
+      if (gesture.type === "marquee") {
+        const marquee = rectFromPoints(gesture.start, worldPoint(event))
+        const inside = Object.values(state.nodes)
+          .filter((node) => rectsIntersect(marquee, node))
+          .map((node) => node.id)
+        state.setMarquee(marquee)
+        state.selectNodes([...gesture.base, ...inside])
         return
       }
 
@@ -194,7 +233,17 @@ export function useBoardGestures(ref: RefObject<HTMLElement | null>) {
     const onPointerUp = () => {
       if (!gesture) return
       const state = store()
-      if (gesture.type === "move" && gesture.moved) state.commitNode(gesture.id)
+      if (gesture.type === "move") {
+        const ids = Object.keys(gesture.origins)
+        if (gesture.moved) {
+          for (const id of ids) state.commitNode(id)
+        } else if (ids.length > 1) {
+          // A click without a drag on a node of a group selects that one node.
+          state.select({ kind: "node", id: gesture.id })
+          state.bringToFront(gesture.id)
+        }
+      }
+      if (gesture.type === "marquee") state.setMarquee(null)
       if (gesture.type === "resize") state.commitNode(gesture.id)
       if (gesture.type === "connect") {
         const targetId = state.draft?.targetId
@@ -207,7 +256,7 @@ export function useBoardGestures(ref: RefObject<HTMLElement | null>) {
 
     const onDoubleClick = (event: MouseEvent) => {
       const state = store()
-      if (state.tool !== SELECT_TOOL) return
+      if (state.tool !== SELECT_TOOL || event.shiftKey) return
       const target = event.target as Element
       if (target.closest("[data-board-ui], [data-handle], [data-resize]")) return
       const id = target.closest<HTMLElement>("[data-node-id]")?.dataset.nodeId
@@ -234,6 +283,8 @@ export function useBoardGestures(ref: RefObject<HTMLElement | null>) {
         state.setEditing(null)
         state.setTool(SELECT_TOOL)
         state.setDraft(null)
+        state.setMarquee(null)
+        if (gesture?.type === "marquee") gesture = null
         if (!isTyping(event.target)) state.select(null)
         return
       }

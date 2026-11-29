@@ -46,6 +46,21 @@ export function boundsOf(rects: Rect[]): Rect | null {
   return { x: left, y: top, width: right - left, height: bottom - top }
 }
 
+/** The rectangle between two corner points. The points can be in any order. */
+export function rectFromPoints(a: Point, b: Point): Rect {
+  return {
+    x: Math.min(a.x, b.x),
+    y: Math.min(a.y, b.y),
+    width: Math.abs(a.x - b.x),
+    height: Math.abs(a.y - b.y),
+  }
+}
+
+/** `true` when the two rectangles overlap or touch. */
+export function rectsIntersect(a: Rect, b: Rect): boolean {
+  return a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height
+}
+
 /** A view that shows `bounds` in the centre of a viewport of the given size. */
 export function fitView(
   bounds: Rect,
