@@ -1,5 +1,5 @@
 import { Component, memo, type ReactNode } from "react"
-import { SELECT_TOOL, useBoardStore } from "@/canvas/store"
+import { SELECT_TOOL, isNodeSelected, useBoardStore } from "@/canvas/store"
 import type { Side } from "@/canvas/types"
 import { cn } from "@/lib/utils"
 import { getNodeDefinition } from "@/nodes/registry"
@@ -22,7 +22,9 @@ const HANDLES: Array<{ side: Side; className: string }> = [
 
 const NodeShell = memo(function NodeShell({ id, rank }: { id: string; rank: number }) {
   const node = useBoardStore((state) => state.nodes[id])
-  const selected = useBoardStore((state) => state.selection?.kind === "node" && state.selection.id === id)
+  const selected = useBoardStore((state) => isNodeSelected(state.selection, id))
+  // A node in a group has no resize grip and shows its connection dots on hover only.
+  const alone = useBoardStore((state) => state.selection?.kind === "node" && state.selection.id === id)
   const editing = useBoardStore((state) => state.editingId === id)
   const isDropTarget = useBoardStore((state) => state.draft?.targetId === id)
   const linking = useBoardStore((state) => state.draft !== null)
@@ -88,12 +90,12 @@ const NodeShell = memo(function NodeShell({ id, rank }: { id: string; rank: numb
             className={cn(
               "absolute z-20 size-3 cursor-crosshair rounded-full border-[1.5px] border-selection bg-background",
               handle.className,
-              linking || selected ? "block" : selectTool ? "hidden group-hover/node:block" : "hidden",
+              linking || alone ? "block" : selectTool ? "hidden group-hover/node:block" : "hidden",
             )}
           />
         ))}
 
-      {resizable && selected && !editing && (
+      {resizable && alone && !editing && (
         <span
           data-resize
           title="Drag to resize"

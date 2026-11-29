@@ -12,7 +12,7 @@ import {
   Tag01Icon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons"
-import { toScreen } from "@/canvas/geometry"
+import { boundsOf, toScreen } from "@/canvas/geometry"
 import { useBoardStore } from "@/canvas/store"
 import type { Reaction, ReactionKind, Tag as TagData } from "@/canvas/types"
 import { Icon } from "@/components/icon"
@@ -44,7 +44,41 @@ function ContextBar() {
   const selection = useBoardStore((state) => state.selection)
   if (selection?.kind === "node") return <NodeContextBar id={selection.id} />
   if (selection?.kind === "edge") return <EdgeContextBar id={selection.id} />
+  if (selection?.kind === "nodes") return <GroupContextBar ids={selection.ids} />
   return null
+}
+
+/** The bar above a group of selected nodes: the number of nodes and one delete button. */
+function GroupContextBar({ ids }: { ids: string[] }) {
+  const nodes = useBoardStore((state) => state.nodes)
+  const view = useBoardStore((state) => state.view)
+  const drawing = useBoardStore((state) => state.marquee !== null)
+  const removeSelection = useBoardStore((state) => state.removeSelection)
+
+  const bounds = boundsOf(ids.flatMap((id) => (nodes[id] ? [nodes[id]] : [])))
+  // The bar waits until the person completes the selection rectangle.
+  if (!bounds || drawing) return null
+  const top = toScreen(view, { x: bounds.x + bounds.width / 2, y: bounds.y })
+  const bottom = toScreen(view, { x: bounds.x, y: bounds.y + bounds.height })
+  const above = top.y - BAR_HEIGHT - GAP
+  const y = above < 64 ? bottom.y + GAP : above
+
+  return (
+    <Bar
+      data-slot="context-bar"
+      role="toolbar"
+      aria-label="Group tools"
+      className="-translate-x-1/2"
+      style={{ left: top.x, top: y }}
+    >
+      <BarGroup>
+        <span className="px-2 text-sm whitespace-nowrap text-muted-foreground">{ids.length} nodes</span>
+        <BarButton label="Delete the selected nodes" onClick={removeSelection}>
+          <Icon icon={Delete02Icon} />
+        </BarButton>
+      </BarGroup>
+    </Bar>
+  )
 }
 
 function NodeContextBar({ id }: { id: string }) {

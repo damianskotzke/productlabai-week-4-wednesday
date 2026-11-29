@@ -7,6 +7,8 @@ import {
   boundsOf,
   elbowPoints,
   fitView,
+  rectFromPoints,
+  rectsIntersect,
   toScreen,
   toWorld,
   tracePolyline,
@@ -106,5 +108,31 @@ describe("connectors", () => {
     const edges = { e: { id: "e", source: "a", target: "b", dashed: false } }
     expect(hitTestEdge(edges, nodes, { x: 200, y: 53 }, 6)).toBe("e")
     expect(hitTestEdge(edges, nodes, { x: 200, y: 90 }, 6)).toBeNull()
+  })
+})
+
+describe("selection rectangle", () => {
+  it("makes a rectangle from two corners in any order", () => {
+    expect(rectFromPoints({ x: 50, y: 80 }, { x: 10, y: 20 })).toEqual({
+      x: 10,
+      y: 20,
+      width: 40,
+      height: 60,
+    })
+    expect(rectFromPoints({ x: 10, y: 20 }, { x: 50, y: 80 })).toEqual({
+      x: 10,
+      y: 20,
+      width: 40,
+      height: 60,
+    })
+  })
+
+  it("finds the rectangles that overlap", () => {
+    expect(rectsIntersect(rect(0, 0), rect(50, 50))).toBe(true)
+    expect(rectsIntersect(rect(0, 0), rect(100, 0))).toBe(true)
+    expect(rectsIntersect(rect(0, 0), rect(101, 0))).toBe(false)
+    expect(rectsIntersect(rect(0, 0), rect(0, 300))).toBe(false)
+    // A small rectangle in a large one.
+    expect(rectsIntersect(rect(0, 0, 500, 500), rect(200, 200, 10, 10))).toBe(true)
   })
 })

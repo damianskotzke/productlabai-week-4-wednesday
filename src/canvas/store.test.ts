@@ -32,6 +32,30 @@ describe("board store", () => {
     expect({ x: node.x + node.width / 2, y: node.y + node.height / 2 }).toEqual({ x: 120, y: 120 })
   })
 
+  it("selects many nodes and removes them together", () => {
+    const a = store().addNode("card", { x: 0, y: 0 })!
+    const b = store().addNode("card", { x: 400, y: 0 })!
+    const c = store().addNode("card", { x: 800, y: 0 })!
+    store().selectNodes([a, b, a, "no-such-id"])
+    expect(store().selection).toEqual({ kind: "nodes", ids: [a, b] })
+    store().removeSelection()
+    expect(Object.keys(store().nodes)).toEqual([c])
+    expect(store().selection).toBeNull()
+  })
+
+  it("makes a normal selection from one node, and no selection from none", () => {
+    const a = store().addNode("card", { x: 0, y: 0 })!
+    const b = store().addNode("card", { x: 400, y: 0 })!
+    store().selectNodes([a])
+    expect(store().selection).toEqual({ kind: "node", id: a })
+    store().selectNodes([a, b])
+    // A different person deletes one node of the group.
+    store().applyRemoteNodeDeleted(a)
+    expect(store().selection).toEqual({ kind: "node", id: b })
+    store().selectNodes([])
+    expect(store().selection).toBeNull()
+  })
+
   it("ignores a node type that does not exist", () => {
     const id = store().addNode("text", { x: 0, y: 0 })!
     store().changeNodeType(id, "no-such-node")

@@ -35,7 +35,7 @@ export function CanvasLayer() {
 
     const draw = () => {
       frame = 0
-      const { view, viewport, nodes, edges, selection, draft } = useBoardStore.getState()
+      const { view, viewport, nodes, edges, selection, draft, marquee } = useBoardStore.getState()
       const ratio = window.devicePixelRatio || 1
       const width = Math.round(viewport.width * ratio)
       const height = Math.round(viewport.height * ratio)
@@ -108,6 +108,17 @@ export function CanvasLayer() {
         context.stroke(path)
       }
       context.setLineDash([])
+
+      // 4. The selection rectangle that the user draws now.
+      if (marquee) {
+        context.fillStyle = colors.selected
+        context.globalAlpha = 0.1
+        context.fillRect(marquee.x, marquee.y, marquee.width, marquee.height)
+        context.globalAlpha = 1
+        context.lineWidth = thin
+        context.strokeStyle = colors.selected
+        context.strokeRect(marquee.x, marquee.y, marquee.width, marquee.height)
+      }
     }
 
     const schedule = () => {
